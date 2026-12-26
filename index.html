@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TGB 1 - The Grand Bangladesh One</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial}
+canvas{display:block}
+#info{position:fixed;top:12px;left:12px;color:white;background:#0009;padding:10px;border-radius:9px}
+#stick{position:fixed;bottom:35px;left:30px;width:125px;height:125px;border-radius:50%;background:#ffffff40;border:2px solid #fff8;touch-action:none}
+#knob{position:absolute;width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:#fff9}
+#run{position:fixed;right:30px;bottom:50px;width:75px;height:75px;border-radius:50%;border:2px solid white;background:#2229;color:white;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="info">TGB 1 | Dhaka Prototype</div>
+<div id="stick"><div id="knob"></div></div>
+<button id="run">RUN</button>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 60, 230);
+
+const camera = new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x657080,2));
+const sun = new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(40,70,30);
+sun.castShadow=true;
+scene.add(sun);
+
+function box(x,y,z,w,h,d,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color}));
+ m.position.set(x,y,z);
+ m.castShadow=true;
+ m.receiveShadow=true;
+ scene.add(m);
+ return m;
+}
+
+const ground=box(0,-.25,0,300,.5,300,0x668b55);
+
+// Roads
+box(0,.02,0,18,.08,300,0x303238);
+box(0,.07,0,.25,.02,300,0xf5df86);
+box(0,.02,0,300,.08,16,0x303238);
+
+// Buildings
+for(let x=-65;x<=65;x+=22){
+ for(let z=-90;z<=90;z+=28){
+  if(Math.abs(x)<14 || Math.abs(z)<12) continue;
+  const h=8+Math.random()*24;
+  const colors=[0xb8b5ad,0xd5c4a6,0x9daeb5,0xc4c4c4,0xd0a98b];
+  box(x,h/2,z,12,h,15,colors[Math.floor(Math.random()*colors.length)]);
+  for(let y=3;y<h-1;y+=3){
+   for(let wx=-4;wx<=4;wx+=4){
+    box(x+wx,y,z+7.56,.9,1.2,.08,0x75b8d0);
+   }
+  }
+ }
+}
+
+// Player
+const player=new THREE.Group();
+const body=new THREE.Mesh(
+ new THREE.CapsuleGeometry(.55,1.1,5,10),
+ new THREE.MeshStandardMaterial({color:0x2456c4})
+);
+body.position.y=1.35;
+body.castShadow=true;
+player.add(body);
+const head=new THREE.Mesh(
+ new THREE.SphereGeometry(.38,16,16),
+ new THREE.MeshStandardMaterial({color:0xd8a47c})
+);
+head.position.y=2.35;
+player.add(head);
+scene.add(player);
+
+let joyX=0,joyY=0,running=false;
+const stick=document.getElementById('stick');
+const knob=document.getElementById('knob');
+
+stick.addEventListener('pointerdown',e=>stick.setPointerCapture(e.pointerId));
+stick.addEventListener('pointermove',e=>{
+ if(!stick.hasPointerCapture(e.pointerId))return;
+ const r=stick.getBoundingClientRect();
+ const dx=e.clientX-(r.left+r.width/2);
+ const dy=e.clientY-(r.top+r.height/2);
+ const len=Math.min(42,Math.hypot(dx,dy));
+ const a=Math.atan2(dy,dx);
+ joyX=Math.cos(a)*len/42;
+ joyY=Math.sin(a)*len/42;
+ knob.style.left=(36+joyX*36)+'px';
+ knob.style.top=(36+joyY*36)+'px';
+});
+function resetStick(){
+ joyX=0;joyY=0;
+ knob.style.left='36px';knob.style.top='36px';
+}
+stick.addEventListener('pointerup',resetStick);
+stick.addEventListener('pointercancel',resetStick);
+document.getElementById('run').addEventListener('pointerdown',()=>running=true);
+document.getElementById('run').addEventListener('pointerup',()=>running=false);
+document.getElementById('run').addEventListener('pointercancel',()=>running=false);
+
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+camera.position.set(0,6,10);
+const clock=new THREE.Clock();
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05);
+ let x=joyX+(keys.d?1:0)-(keys.a?1:0);
+ let z=joyY+(keys.s?1:0)-(keys.w?1:0);
+ const moving=Math.hypot(x,z)>.05;
+ if(moving){
+  const speed=running?13:6;
+  const direction=new THREE.Vector3(x,0,z).normalize();
+  player.position.addScaledVector(direction,speed*dt);
+  player.rotation.y=Math.atan2(direction.x,direction.z);
+ }
+ const target=new THREE.Vector3(player.position.x,player.position.y+3,player.position.z);
+ const desired=new THREE.Vector3(player.position.x,6,player.position.z+9);
+ camera.position.lerp(desired,.09);
+ camera.lookAt(target);
+ renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>

@@ -59,11 +59,13 @@ box(0,.07,0,.25,.02,300,0xf5df86);
 box(0,.02,0,300,.08,16,0x303238);
 
 // Buildings
+const buildingColliders=[];
 for(let x=-65;x<=65;x+=22){
  for(let z=-90;z<=90;z+=28){
   if(Math.abs(x)<14 || Math.abs(z)<12) continue;
   const h=8+Math.random()*24;
   const colors=[0xb8b5ad,0xd5c4a6,0x9daeb5,0xc4c4c4,0xd0a98b];
+  buildingColliders.push({x,z});
   box(x,h/2,z,12,h,15,colors[Math.floor(Math.random()*colors.length)]);
   for(let y=3;y<h-1;y+=3){
    for(let wx=-4;wx<=4;wx+=4){
@@ -133,7 +135,12 @@ function animate(){
  if(moving){
   const speed=running?13:6;
   const direction=new THREE.Vector3(x,0,z).normalize();
-  player.position.addScaledVector(direction,speed*dt);
+  const nextPosition=player.position.clone().addScaledVector(direction,speed*dt);
+  const blocked=buildingColliders.some(b =>
+   Math.abs(nextPosition.x-b.x)<6.2 &&
+   Math.abs(nextPosition.z-b.z)<7.7
+  );
+  if(!blocked) player.position.copy(nextPosition);
   player.rotation.y=Math.atan2(direction.x,direction.z);
  }
  const target=new THREE.Vector3(player.position.x,player.position.y+3,player.position.z);

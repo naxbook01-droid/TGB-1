@@ -4,6 +4,8 @@ using UnityEngine;
 public class ThirdPersonController : MonoBehaviour
 {
     public Transform cameraTransform;
+    public VirtualJoystick moveJoystick;
+
     public float walkSpeed = 3.5f;
     public float runSpeed = 6f;
     public float rotationSpeed = 12f;
@@ -15,33 +17,37 @@ public class ThirdPersonController : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
-
-        if (cameraTransform == null && Camera.main != null)
-            cameraTransform = Camera.main.transform;
     }
 
     void Update()
     {
-        float x = Input.GetAxisRaw("Horizontal");
-        float z = Input.GetAxisRaw("Vertical");
+        Vector2 input;
 
-        Vector3 input = new Vector3(x, 0, z).normalized;
-        Vector3 movement = Vector3.zero;
+        if (moveJoystick != null)
+            input = moveJoystick.Direction;
+        else
+            input = new Vector2(
+                Input.GetAxisRaw("Horizontal"),
+                Input.GetAxisRaw("Vertical")
+            );
 
-        if (input.magnitude > 0.01f)
+        Vector3 movement = new Vector3(input.x, 0, input.y);
+
+        if (movement.sqrMagnitude > 1)
+            movement.Normalize();
+
+        if (movement.sqrMagnitude > 0.01f)
         {
             Vector3 forward = cameraTransform != null
-                ? cameraTransform.forward
-                : Vector3.forward;
+                ? cameraTransform.forward : Vector3.forward;
 
             Vector3 right = cameraTransform != null
-                ? cameraTransform.right
-                : Vector3.right;
+                ? cameraTransform.right : Vector3.right;
 
             forward.y = 0;
             right.y = 0;
 
-            movement = (forward.normalized * input.z +
+            movement = (forward.normalized * input.y +
                         right.normalized * input.x).normalized;
 
             transform.rotation = Quaternion.Slerp(
@@ -51,8 +57,10 @@ public class ThirdPersonController : MonoBehaviour
             );
         }
 
-        float speed = Input.GetKey(KeyCode.LeftShift)
-            ? runSpeed : walkSpeed;
+        float speed = runSpeed;
+
+        if (movement.sqrMagnitude > 0.01f)
+            speed = walkSpeed;
 
         if (controller.isGrounded && verticalVelocity < 0)
             verticalVelocity = -2f;
